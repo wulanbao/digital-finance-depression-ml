@@ -1,0 +1,511 @@
+---
+title: "Project_ECON_522_wulanb2"
+author: "Group member: Wulan Bao (wulanb2)"
+date: "2026-05-03"
+output: html_document
+---
+
+# Abstract
+
+This study examines whether digital financial inclusion (DFI) is associated with lower depression among Chinese middle-aged and older adults. I match individual-level CHARLS data for 2011 and 2018 to city-level DFI measures and estimate pooled OLS models with province and year fixed effects, then compare predictive performance using LASSO, Ridge, and Random Forest. The baseline sample contains 32,900 observations, and the full model sample contains 21,506 observations after adding richer socioeconomic and health controls. I also examine rural–urban heterogeneity and implement a weighted city-level first-difference robustness check. The results show a stable negative association between DFI and depression. The DFI coefficient is (-0.400) in the baseline model, (-0.381) in the common-sample baseline, and (-0.289) in the full model (p = 0.012). Test MSE falls from (38.0274) in the baseline model to (32.4606) in the full linear model, compared with (32.4683) for LASSO, (32.4639) for Ridge, and (32.6445) for Random Forest. Random Forest importance ranks health and log income as the strongest predictors, with DFI playing a moderate role. The DFI × rural interaction is negative but insignificant (-0.102, p = 0.255). In a weighted city-level first-difference regression on 121 cities, (d_DFI) is near zero (-0.018, p = 0.908). Overall, the findings support a robust negative association between DFI and depression, but not definitive causal identification.
+
+# 1. Intruduction
+
+In recent years, the relationship between financial inclusion and public health has attracted increasing attention. As digital financial services continue to expand, they have significantly improved access to financial resources, especially for individuals who were previously underserved by traditional financial systems. At the same time, mental health issues—particularly depression—have become more prevalent, and are often closely linked to financial stress and economic uncertainty. This makes it important to better understand the socio-economic determinants of mental health.
+
+In this paper, I examine the relationship between digital financial inclusion (DFI) and mental health, focusing on depressive symptoms measured by CESD scores. I use individual-level panel data from 2011 and 2018, combined with city-level DFI indicators, to explore whether greater access to digital financial services is associated with better mental health outcomes. Rather than relying on a single empirical approach, I adopt a combination of econometric and machine learning methods to provide a more comprehensive analysis.
+
+I begin with a pooled OLS regression with province and year fixed effects and then extend it to a richer specification with additional covariates. To address potential model selection concerns, I apply LASSO and Ridge regression for regularization and variable selection. I further explore nonlinear relationships using Random Forest. I evaluate model performance using train-test split and cross-validation, and compare models based on mean squared error (MSE) to identify the best-performing specification.
+
+My results show that DFI is negatively associated with depression scores, suggesting that higher levels of digital financial inclusion are linked to better mental health outcomes. In terms of prediction, the full linear model achieves the lowest test MSE, although the differences relative to Ridge and LASSO are extremely small. Random Forest does not outperform linear models in this setting, indicating that nonlinearities may not play a dominant role in this relationship.
+
+I also explore heterogeneity by comparing rural and urban individuals, as well as interaction effects between DFI and rural status. In addition, I conduct robustness checks using a first-difference specification at the city level. While the main results are broadly consistent across specifications, the first-difference results are less precise, suggesting that the findings should be interpreted as associative rather than strictly causal.
+
+# 2. Literature Review
+
+Existing empirical studies consistently suggest that financial inclusion is associated with improved mental health. Using micro-level data, Lei et al. (2023) show that DFI significantly reduces depressive symptoms and improves subjective well-being among individuals in China. Similar findings appear in other contexts: Ajefu et al. (2020) document that financial inclusion alleviates depression among household heads in Nigeria, while cross-country evidence also indicates that broader access to financial services is positively associated with life satisfaction.
+
+The mechanisms through which DFI affects mental health are relatively well understood. First, I note the economic channel: improved access to financial services reduces liquidity constraints and financial stress, which are closely linked to psychological well-being. Second, there is a social and behavioral channel, where digital financial tools—such as mobile payments—facilitate daily transactions and social participation, thereby reducing isolation and improving perceived quality of life. These mechanisms are consistent with findings summarized in the literature (e.g., Zhao et al., 2024; Jing et al., 2023).
+
+At the same time, the literature emphasizes that the effects of DFI are not uniform across populations. I find that heterogeneity plays an important role. Previous studies show that the benefits of financial inclusion are often stronger among vulnerable groups, such as rural residents or low-income individuals, who face greater financial constraints (Li et al., 2023; Gyasi & Adam, 2021). This suggests that the mental health impact of DFI may depend on baseline economic conditions.
+
+Despite these advances, several gaps remain. Most existing studies rely on traditional econometric models and focus on average effects. In contrast, I incorporate machine learning methods to evaluate predictive performance and capture more flexible relationships between DFI and mental health. Moreover, few studies systematically compare different modeling approaches. By combining linear models, regularization methods (LASSO and Ridge), and nonlinear models (Random Forest), I provide a unified framework to assess both prediction and interpretability.
+
+# 3. Data
+# 3.1 Data Description
+
+I use two main datasets in this study to examine the relationship between digital financial inclusion (DFI) and mental health in China.
+
+First, I rely on individual-level data from the China Health and Retirement Longitudinal Study (CHARLS), focusing on the 2011 and 2018 waves. CHARLS is a nationally representative survey conducted by Peking University, covering approximately 17,000 individuals across around 10,000 households in 150 county-level units and 450 village-level communities. It provides rich information on demographic characteristics, socio-economic status, and health outcomes, including depressive symptoms measured by CESD scores, which serve as my key outcome variable.
+
+Second, I use city-level data from the Peking University Digital Financial Inclusion Index. This dataset measures the development of digital finance across Chinese cities and includes an overall index as well as sub-indices capturing coverage, usage depth, and digitization. I match the DFI index to the CHARLS data at the city level for the years 2011 and 2018 to construct my main explanatory variable.
+
+By combining these two datasets, I construct a dataset that links individual mental health outcomes with the level of digital financial inclusion in the corresponding city.
+
+# 3.2 Variables
+
+The dependent variable in my analysis is individual mental health, measured by the CESD depression score from CHARLS. The CESD index is constructed based on a set of survey questions capturing depressive symptoms, with values ranging from 0 to 30. Higher scores indicate worse mental health, meaning a stronger tendency toward depression. In my empirical analysis, I focus on this measure as the primary outcome variable.
+
+The key explanatory variable is digital financial inclusion (DFI), which captures the development of digital financial services at the city level. This index reflects the accessibility and usage of financial services such as payments, credit, and insurance. To improve comparability and interpretation across models, I standardize DFI into a z-score (DFI_std), so that the estimated coefficient can be interpreted as the effect of a one standard deviation increase in digital financial inclusion.
+
+In addition, I include a set of individual-level control variables that are commonly used in the literature. These include age, gender, household size, and an indicator for rural residence. These variables help account for observable socio-demographic differences that may jointly affect both financial access and mental health outcomes. All variables are defined consistently across the 2011 and 2018 waves to ensure comparability over time.
+
+# 4. Baseline Model Specification
+# 4.1 Data Preparation
+
+I begin by reading the Stata dataset into R and then cleaning the variables in a way that matches the later estimation strategy. In the code, I convert ID, city, province, and year into factors, cast the main continuous variables into numeric form, and create DFI_std by standardizing the raw digital financial inclusion index. I also build two working datasets. The first one, baseline_data, keeps only depression, DFI, a small set of demographic controls, and the province/year indicators. The second one, ml_data, adds income, health, chronic disease, employment, and insurance, and is later used for the richer linear model and the machine learning exercises. I use na.omit() in both cases so that each model is estimated on internally consistent observations rather than on a changing set of missing values from variable to variable. Since I already filtered the years (2011 and 2018) during the data cleaning step, I do not repeat that process in the following code.
+
+```{r}
+packages <- c("haven", "dplyr", "glmnet", "randomForest", "tidyr")
+
+for(p in packages){
+  if(!require(p, character.only = TRUE)){
+    install.packages(p)
+    library(p, character.only = TRUE)
+  }
+}
+
+data <- read_dta("data/Data_for_run.dta")
+
+data <- data %>%
+  mutate(
+    ID = as.factor(ID),
+    city = as.factor(city),
+    province = as.factor(province),
+    year = as.factor(year),
+    
+    depression = as.numeric(depression),
+    DFI = as.numeric(DFI),
+    DFI_std = as.numeric(scale(DFI)),
+    
+    age = as.numeric(age),
+    household_size = as.numeric(household_size),
+    log_income = as.numeric(log_income),
+    health = as.numeric(health),
+    chronic = as.numeric(chronic),
+    
+    female = as.factor(female),
+    rural = as.factor(rural),
+    employed = as.factor(employed),
+    insurance = as.factor(insurance)
+  )
+
+baseline_data <- data %>%
+  select(ID, city, depression, DFI_std, age, female, rural, household_size,
+         province, year) %>%
+  na.omit()
+
+ml_data <- data %>%
+  select(ID, city, depression, DFI_std, age, female, rural, household_size,
+         log_income, health, chronic, employed, insurance,
+         province, year) %>%
+  na.omit()
+```
+
+The main analysis sample includes approximately $32900$ observations, covering $21679$ unique individuals across $121$ cities. Due to missing values in income, health, and insurance variables, the sample used in the full specification is reduced to about $21506$ observations. 
+
+```{r}
+sample_table <- data.frame(
+  Sample = c("Baseline", "Full model"),
+  Observations = c(
+    nrow(baseline_data),
+    nrow(ml_data)
+  ),
+  Individuals = c(
+    length(unique(baseline_data$ID)),
+    length(unique(ml_data$ID))
+  ),
+  Cities = c(
+    length(unique(baseline_data$city)),
+    length(unique(ml_data$city))
+  )
+)
+
+sample_table
+```
+
+# 4.2 Baseline Model
+
+Since my outcome variable, CESD depression score, is continuous, I frame the analysis as a regression problem. Following Lei et al. (2023), I first estimate a similar pooled OLS model with province and year fixed effects as the baseline specification. Their study also controls for individual characteristics, province fixed effects, and year fixed effects when studying the association between DFI and subjective well-being.
+
+The baseline model is written as:
+
+$Depression_{ict}=\beta_0+\beta_1 DFI^{std}_{ct}+X'_{ict}\gamma+\alpha_p+\theta_t+\varepsilon_{ict} \tag{1}$
+
+where $Depression_{ict}$ is the CESD-style depression score for individual $i$ at time $t$, $DFI^{std}_{ct}$ is the standardized DFI value matched to that individual’s city-year, $X_{ict}$ contains age, gender, rural status, and household size. Throughout the equations, $c$ indexs city and $p$ indexs province, so DFI varies at the city-year level while $\alpha_p$ denotes province fixed effects and $\theta_t$ denotes the year fixed effects. I use this model first because it gives me an interpretable benchmark and absorbs two important sources of confounding: time-invariant provincial differences and common year shocks. The code includes province and year fixed effects, not individual fixed effects. So this is not a within-person estimator; it is a pooled individual regression with location and time controls.
+
+```{r}
+baseline.fit <- lm(
+  depression ~ DFI_std + age + female + rural + household_size +
+    factor(province) + factor(year),
+  data = baseline_data
+)
+
+summary(baseline.fit)
+```
+
+The baseline results show a clean negative association between DFI and depression. The coefficient on DFI_std is about $-0.400$ and is highly statistically significant. In practical terms, a one-standard-deviation increase in DFI is associated with a decline of about $0.40$ points in the depression score, holding constant age, gender, rural residence, household size, province effects, and year effects. Female respondents have substantially higher depression scores on average $2.145$, rural respondents also score higher $1.814$, and larger households are associated with lower depression $-0.131$. Age enters positively in the baseline $0.048$, which suggests that older respondents appear more vulnerable before I control for richer health and income conditions. The adjusted $R^2$ is about $0.079$, so the baseline explains a modest but nontrivial share of the variation. Broadly speaking, the sign on DFI is in line with the literature I reviewed earlier, especially the China-based evidence summarized around Lei et al. (2023).
+
+One more detail is worth noting here. The baseline residual degrees of freedom imply a sample size of roughly 32,900 observations, so this first model is estimated on a relatively large sample. That matters later because once I move to richer controls, the usable sample becomes much smaller. A change in the DFI coefficient from the baseline model to the full model should therefore be read as reflecting both richer covariates and a different estimation sample.
+
+# 4.3 Common-sample Baseline Model
+
+Before run the full model, I re-estimate the baseline model using the common sample that is also used in the full specification. The coefficient on DFI remains negative and statistically significant (−0.381, p < 0.01), and its magnitude is very close to the original baseline estimate. This suggests that restricting the sample due to missing values does not materially change the estimated relationship between digital financial inclusion and depression. In other words, sample selection is unlikely to be the main driver of any differences observed across specifications.
+
+```{r}
+baseline_common.fit <- lm(
+  depression ~ DFI_std + age + female + rural + household_size +
+    factor(province) + factor(year),
+  data = ml_data
+)
+
+summary(baseline_common.fit)
+```
+# 4.4 Extending the Baseline Model
+
+After estimating the baseline, I move to a fuller linear specification:
+
+$Depression_{ict}=\beta_0+\beta_1 DFI^{std}_{ct}+X'_{ict}\gamma+Z'_{ict}\delta+\alpha_p+\theta_t+\varepsilon_{ict} \tag{2}$
+
+where $Z_{ipt}$ adds log_income, health, chronic, employed, and insurance. I do this because depression is unlikely to be shaped by financial inclusion alone. Income security, current health status, chronic disease burden, labor market attachment, and access to insurance are all plausible channels through which mental health varies across individuals. In other words, I try to see whether the DFI effect survives once I control for a more realistic set of socioeconomic and health confounders.
+
+
+```{r}
+
+full.fit <- lm(
+  depression ~ DFI_std + age + female + rural + household_size +
+    log_income + health + chronic + employed + insurance +
+    factor(province) + factor(year),
+  data = ml_data
+)
+
+summary(full.fit)
+```
+
+After adding a richer set of controls, the coefficient on DFI remains negative and statistically significant, but becomes smaller in magnitude compared to the baseline estimates. In the full model, the coefficient on DFI_std is about $−0.289$ with a p-value around $0.012$, so the sign stays negative and the estimate remains statistically significant. Since the common-sample baseline produces a very similar coefficient to the original baseline, this attenuation is unlikely to be driven by sample differences. Instead, I interpret this pattern as evidence that part of the baseline DFI effect was capturing differences in income, health, and insurance status, but not all of it. Even after accounting for these factors, higher DFI is still associated with lower depression. The coefficient becomes more conservative, which is exactly what I would expect when I add variables that partially mediate or confound the original relationship.
+
+Several controls in the full model behave in intuitive ways. female1 remains strongly positive $(1.725)$, and rural1 also remains strongly positive $(1.183)$, which suggests that these disparities persist even after controlling for additional socioeconomic and health factors. log_income is negative $(−0.221)$, indicating that higher income is associated with fewer depressive symptoms. health is strongly positive $(2.297)$, which is consistent if higher values reflect worse self-reported health; under this interpretation, poorer health is closely linked to worse mental well-being. chronic is also positive $(0.367)$, consistent with the idea that chronic illness is psychologically costly. insurance1 is negative $(−0.446)$, suggesting a protective role of financial and health security. By contrast, age becomes statistically insignificant once these richer variables enter, which indicates that the baseline age gradient was likely capturing underlying health and economic differences.
+
+The model fit also improves substantially. The adjusted $R^2$ increases from about $0.079$ in the baseline model to about $0.209$ in the full model, while the residual standard error decreases from about $6.13$ to about $5.74$. This suggests that the additional controls provide meaningful explanatory power. Finally, the 2018 year dummy is statistically insignificant in both linear models, suggesting that once observed covariates and province fixed effects are controlled for, there is no strong residual common time shift in depression between the two survey waves.
+
+# 5. Subset Selection
+# 5.1 Building the Prediction Framework
+
+Once the interpretive linear models are in place, I shift to prediction. I follow the classroom logic that a model that fits the observed sample well is not necessarily the model that predicts new observations well. To separate in-sample fit from out-of-sample performance, I split ml_data into a training sample and a test sample using set.seed(1), with an even 50/50 split. Because the full-model sample has around 21,506 observations, this leaves me with roughly 10,753 observations in training and 10,753 observations in testing.
+
+```{r}
+set.seed(1)
+id_train <- sample(unique(ml_data$ID), floor(length(unique(ml_data$ID)) / 2))
+train <- ml_data$ID %in% id_train
+test  <- !train
+
+y.test <- ml_data$depression[test]
+```
+
+I evaluate prediction using mean squared error:
+
+$MSE=\frac{1}{n}\sum_{i=1}^{n}(y_i-\hat y_i)^2 \tag{3}$
+
+This is the key quantity. I compute it on the held-out test set rather than on the training set because training error can look artificially good when a model is overfit. In that sense, the prediction section speaks to the usual bias–variance trade-off: more flexible models may fit the training data better, but that flexibility is only useful if it reduces test error.
+
+```{r}
+baseline.fit <- lm(
+  depression ~ DFI_std + age + female + rural + household_size +
+    factor(province) + factor(year),
+  data = ml_data,
+  subset = train
+)
+
+baseline.pred <- predict(baseline.fit, newdata = ml_data[test, ])
+
+baseline.mse <- mean((baseline.pred - y.test)^2)
+
+baseline.mse
+
+lm.fit <- lm(
+  depression ~ DFI_std + age + female + rural + household_size +
+    log_income + health + chronic + employed + insurance +
+    factor(province) + factor(year),
+  data = ml_data,
+  subset = train
+)
+
+lm.pred <- predict(lm.fit, newdata = ml_data[test, ])
+
+lm.mse <- mean((lm.pred - y.test)^2)
+
+lm.mse
+```
+
+As a benchmark, I first fit the baseline model and full linear model on the training sample and predict on the test sample. The test MSE are $38.02741$ and $32.46055$, which baseline model's test MSE is much more larger than full model's. Thus, the full model becomes my main linear benchmark for the later comparisons.
+
+# 5.2 Penalized Linear Models: LASSO and Ridge
+
+I then move to penalized regression, using `model.matrix(...)` to expand factors like province and year into dummies and dropping the intercept (`[, -1]`) for compatibility with `glmnet`. I define a grid of penalty values (10^{\text{seq}(10, -2, 100)}) and use `cv.glmnet()` to select the optimal $\lambda$. This choice is crucial: a small $\lambda$ approximates OLS, while a large one overshrinks and loses signal. I rely on cross-validation to select the optimal tuning parameter λ, allowing the model to determine a suitable penalty path based on the data.
+
+```{r}
+x <- model.matrix(
+  depression ~ DFI_std + age + female + rural + household_size +
+    log_income + health + chronic + employed + insurance +
+    factor(province) + factor(year),
+  data = ml_data
+)[, -1]
+
+y <- ml_data$depression
+
+grid <- 10^seq(10, -2, length = 100)
+```
+
+For LASSO, I set $\alpha = 1$, so the model solves
+
+$\min_{\beta}\sum_{i \in train}(y_i-x_i'\beta)^2+\lambda\sum_j|\beta_j| \tag{4}$
+
+The $L_1$ penalty is important because it does two things at once: it shrinks coefficients and can set some of them exactly to zero. That makes LASSO attractive when I care about prediction but still want a relatively interpretable model.  It is a regularization and variable-selection device. In my results, cross-validation selects $\lambda_{min}\approx 0.0231$, and the test MSE is $32.46827$. The nonzero LASSO coefficients still include a DFI effect of about $-0.288$, which is strikingly close to the full OLS estimate. So regularization does not wash DFI out; it keeps it.
+
+```{r}
+lasso.mod <- glmnet(
+  x[train, ], y[train],
+  alpha = 1,
+  lambda = grid
+)
+
+plot(lasso.mod, xvar = "lambda", label = TRUE)
+
+set.seed(1)
+
+cv.lasso <- cv.glmnet(
+  x[train, ], y[train],
+  alpha = 1,
+  lambda = grid
+)
+
+plot(cv.lasso)
+
+bestlam.lasso <- cv.lasso$lambda.min
+bestlam.lasso
+
+lasso.pred <- predict(cv.lasso, s = "lambda.min", newx = x[test, ])
+
+lasso.mse <- mean((lasso.pred - y.test)^2)
+
+lasso.mse
+```
+
+For Ridge, I repeat the same workflow but set $\alpha = 0$, so the objective becomes
+
+$\min_{\beta}\sum_{i \in train}(y_i-x_i'\beta)^2+\lambda\sum_j\beta_j^2 \tag{5}$
+
+The $L_2$ penalty shrinks coefficients toward zero but usually does not set them exactly to zero that Ridge is more of a shrinkage model. In my results, cross-validation chooses $\lambda_{min}\approx 0.1630$, and the test MSE is $32.46393$. It performs similarly to LASSO but slightly worse than the full linear model, indicating that a mildly sparse specification may be preferable to uniform shrinkage, although the performance differences are modest.
+
+```{r}
+ridge.mod <- glmnet(
+  x[train, ], y[train],
+  alpha = 0,
+  lambda = grid
+)
+
+plot(ridge.mod, xvar = "lambda", label = TRUE)
+
+set.seed(1)
+
+cv.ridge <- cv.glmnet(
+  x[train, ], y[train],
+  alpha = 0,
+  lambda = grid
+)
+
+plot(cv.ridge)
+
+bestlam.ridge <- cv.ridge$lambda.min
+bestlam.ridge
+
+ridge.pred <- predict(
+  ridge.mod,
+  s = bestlam.ridge,
+  newx = x[test, ]
+)
+
+ridge.mse <- mean((ridge.pred - y.test)^2)
+
+ridge.mse
+```
+
+# 6. Model Selection
+# 6.1 Nonlinear Benchmark with Random Forest
+
+After the penalized linear models, I estimate a Random Forest regression using the same training subset with ntree = 300, mtry = 3, and importance = TRUE. The idea is simple: if the DFI–depression relationship is nonlinear or interaction-driven, a tree ensemble can capture it better than a linear model. A Random Forest fits many trees on bootstrap samples and averages their predictions, reducing variance and flexibly modeling complex patterns.
+
+```{r}
+set.seed(1)
+
+ml_data$province <- as.factor(ml_data$province)
+ml_data$year <- as.factor(ml_data$year)
+
+rf.fit <- randomForest(
+  depression ~ DFI_std + age + female + rural + household_size +
+    log_income + health + chronic + employed + insurance +
+    province + year,
+  data = ml_data,
+  subset = train,
+  ntree = 300,
+  mtry = 3,
+  importance = TRUE
+)
+
+rf.fit
+
+rf.pred <- predict(rf.fit, newdata = ml_data[test, ])
+
+rf.mse <- mean((rf.pred - y.test)^2)
+
+rf.mse
+```
+
+The training-side summary reports a mean squared residual of about $33.30$ and about $21.23$% of variance explained. On the held-out test set, the MSE is $32.64452$, which is slightly worse than the full linear model, LASSO, and Ridge. In this application, the more flexible nonlinear method does not improve out-of-sample predictive performance. This finding is informative in itself, as it suggests that the primary predictive structure is already adequately captured by linear or regularized linear models.
+
+I also look at the variable-importance output. Here I focus mainly on %IncMSE, because it is the more directly predictive importance measure: it tells me how much test-like prediction error worsens when the variable is permuted. 
+
+```{r}
+importance(rf.fit)
+
+varImpPlot(rf.fit)
+```
+
+The variable importance results show a clear ranking. Health stands out as the dominant predictor, with a %IncMSE of about $108.95$, followed by log income $29.00$. A second group of variables—including gender $(21.19)$, province $(20.98)$, and rural status $(20.74)$—also contributes substantially to predictive performance. DFI plays a moderate role (16.04), comparable to age $(14.67)$ and household size $(13.08)$, while employment status $(12.81)$ and chronic conditions $(11.34)$ have smaller but still meaningful contributions. Year and insurance appear to be the least important predictors in this specification.
+
+Overall, this ranking is intuitive: health status and economic resources are the strongest predictors of depression, while DFI contributes meaningfully but is not among the top drivers. Importantly, these importance measures reflect predictive contribution rather than causal effects, and they do not indicate the direction of the relationship.
+
+I include province and year indicators in the Random Forest to improve comparability with the linear models. While this adjustment makes the comparison closer to apples-to-apples, differences in model structure remain. I therefore interpret the results as evidence that the Random Forest does not outperform the linear models in this setting, rather than as a general statement about nonlinear methods.
+
+# 6.2 Model Comparison
+
+When I place all test MSEs side by side, the ranking is very clear。
+
+```{r}
+model_mse <- data.frame(
+  Model = c("Baseline model", "Full linear model", "LASSO", "Ridge", "Random Forest"),
+  Test_MSE = c(baseline.mse, lm.mse, lasso.mse, ridge.mse, rf.mse)
+)
+
+model_mse
+
+best_model <- model_mse[which.min(model_mse$Test_MSE), ]
+
+best_model
+```
+
+In terms of predictive performance, the full linear model achieves the lowest test MSE $(32.4606)$, followed very closely by Ridge $(32.4639)$ and LASSO $(32.4683)$, while the Random Forest performs slightly worse $(32.6445)$. The differences across the linear and regularized models are extremely small—on the order of less than 0.01 MSE units—suggesting that regularization provides at most a very modest improvement in out-of-sample prediction.
+
+Rather than focusing on a single “winner,” I interpret these results as evidence that the predictive performance of the models is broadly similar, and that a relatively standard linear specification already captures most of the predictive signal in the data. In this sense, the gains from LASSO or Ridge reflect a slight bias–variance trade-off, rather than a substantive improvement in model fit.
+
+I therefore use the full linear model as the main interpretive specification, given its transparency and ease of coefficient-based interpretation, and present LASSO and Ridge as predictive benchmarks. This approach preserves interpretability while demonstrating that modest regularization does not materially change predictive accuracy in this setting.
+
+# 7. Heterogeneity and Robustness
+# 7.1 Rural–urban Heterogeneity
+
+I next examine rural–urban heterogeneity by estimating an interaction model:
+
+$Depression_{ict}=\beta_0+\beta_1 DFI^{std}_{ct}+\beta_2 Rural_i+\beta_3\left(DFI^{std}_{ct}\times Rural_i\right)+X'_{ict}\gamma+Z'_{ict}\delta+\alpha_p+\theta_t+\varepsilon_{ict} \tag{6}$
+
+I include this because the literature often suggests that digital finance may matter more in financially constrained environments, and rural residents are a natural place to look for that kind of heterogeneity. I focus on the interaction term to assess whether the marginal effect of DFI differs between rural and urban individuals. The coefficient on the interaction term captures the differential effect of DFI for rural individuals relative to urban individuals.
+
+```{r}
+het.fit <- lm(
+  depression ~ DFI_std * rural + age + female + household_size +
+    log_income + health + chronic + employed + insurance +
+    factor(province) + factor(year),
+  data = ml_data
+)
+
+summary(het.fit)
+```
+
+The results are informative. The main coefficient on DFI remains negative and statistically significant (about $−0.245$), indicating that higher digital financial inclusion is associated with lower depression. The coefficient on rural1 is again strongly positive (about $1.193$), suggesting that rural respondents have higher average depression scores even after controlling for observable characteristics.
+
+However, the interaction term $DFI_{std} × rural1$ is negative (about $−0.102$) but not statistically significant $(p ≈ 0.255)$. So the evidence supports rural–urban level differences in depression but not strong slope heterogeneity in the DFI effect. In other words, although rural respondents exhibit higher baseline levels of depression, I cannot conclude that an additional unit of DFI benefits them more than urban respondents in this sample.
+
+I interpret this as a nuanced result: while there are clear level differences between rural and urban populations, the data do not support strong heterogeneity in the slope of DFI. This is preferable to overstating heterogeneous effects that are not statistically supported.
+
+# 7.2 City-level First-difference Robustness
+
+Finally, I implement a robustness check using a city-level first-difference specification. Conceptually, this approach examines whether changes in digital financial inclusion within the same city are associated with changes in average depression over time. By differencing, it removes time-invariant city-level factors that may confound the cross-sectional relationship.
+
+I conduct this analysis at the city level because the available panel structure does not yield a sufficiently large matched individual-level sample for first-difference estimation. Given that the data only contain two usable waves (2011 and 2018), this aggregated approach is a practical compromise, but it should be interpreted as a coarse robustness check rather than a primary identification strategy.
+
+In implementation, I use the cleaned year variable from the data-preparation step and then collapse the data to city-by-year means for depression, DFI, and key covariates. To partially address differences in city sample sizes, I also retain the number of observations per city-year and use it to construct weights in the regression. After reshaping the data into a wide format, I compute within-city changes between 2011 and 2018 and estimate the first-difference regression.
+
+```{r}
+city_fd_base <- data %>%
+  filter(year %in% c(2011, 2018)) %>%
+  group_by(city, year) %>%
+  summarise(
+    n_city = n(),
+    depression = mean(depression, na.rm = TRUE),
+    DFI_std = mean(DFI_std, na.rm = TRUE),
+    age = mean(age, na.rm = TRUE),
+    household_size = mean(household_size, na.rm = TRUE),
+    log_income = mean(log_income, na.rm = TRUE),
+    health = mean(health, na.rm = TRUE),
+    chronic = mean(chronic, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+city_2011 <- city_fd_base %>%
+  filter(year == 2011) %>%
+  rename_with(~ paste0(.x, "_2011"), -city)
+
+city_2018 <- city_fd_base %>%
+  filter(year == 2018) %>%
+  rename_with(~ paste0(.x, "_2018"), -city)
+
+city_fd_data <- inner_join(city_2011, city_2018, by = "city") %>%
+  mutate(
+    d_depression = depression_2018 - depression_2011,
+    d_DFI = DFI_std_2018 - DFI_std_2011,
+    d_age = age_2018 - age_2011,
+    d_household_size = household_size_2018 - household_size_2011,
+    d_log_income = log_income_2018 - log_income_2011,
+    d_health = health_2018 - health_2011,
+    d_chronic = chronic_2018 - chronic_2011
+  ) %>%
+  na.omit()
+
+city_fd.fit <- lm(
+  d_depression ~ d_DFI + d_age + d_household_size +
+    d_log_income + d_health + d_chronic,
+  data = city_fd_data,
+  weights = pmin(n_city_2011, n_city_2018)
+)
+
+summary(city_fd.fit)
+```
+
+The weighted city-level first-difference results provide a useful robustness check. The coefficient on d_DFI is small and statistically insignificant $(−0.018, p ≈ 0.908)$, indicating that within-city changes in digital financial inclusion are not systematically associated with changes in average depression over this period.
+
+In contrast, several control variables remain informative. The coefficient on d_age is positive and statistically significant $(0.117)$, suggesting that increases in average age within a city are associated with higher depression levels. The effect of d_health is particularly strong and highly significant $(3.113)$, which is consistent with the interpretation that worsening average health is closely linked to worsening mental well-being. Other variables, including changes in household size, income, and chronic conditions, are not statistically significant in this specification.
+
+I interpret these results with caution. While the first-difference model does not replicate the negative DFI coefficient found in the individual-level regressions, this does not necessarily contradict the main findings. The specification is based on only 121 city-level observations, which substantially reduces statistical power. In addition, collapsing individual-level data to city means removes within-city variation and introduces aggregation noise, both of which tend to attenuate coefficients toward zero.
+
+Therefore, I view this exercise as a coarse sensitivity check rather than a decisive robustness test. The main takeaway is that the negative relationship between DFI and depression is robust at the individual level, but should be interpreted as an association rather than strong causal evidence.
+
+# 8. Conclusion
+
+This project studies whether higher digital financial inclusion (DFI) is associated with lower depression among Chinese middle-aged and older adults. Across the linear specifications, the relationship is consistently negative. The baseline model produces a DFI coefficient of about $-0.400$, the common-sample baseline produces $-0.381$, and the full model with income, health, chronic conditions, employment, and insurance still yields a negative and statistically significant coefficient of about $-0.289$ $(p = 0.012)$. Because the common-sample baseline is very close to the original baseline, the attenuation in the full model is best interpreted as the result of richer controls rather than sample selection. At the same time, the full model fits the data much better, with adjusted $R^2$ rising from about $0.079$ to $0.209$.
+
+From a predictive perspective, the main lesson is that richer covariates matter more than more complex algorithms. Test MSE falls from $38.03$ in the baseline model to $32.46$ in the full linear model. Ridge $(32.4639)$ and LASSO $(32.468)$ perform almost identically, while Random Forest is slightly worse $(32.6445)$. I therefore use the full linear model as the main interpretive specification and treat LASSO and Ridge as predictive benchmarks rather than fundamentally different substantive models. The Random Forest importance results reinforce this interpretation: health and log income are the strongest predictors of depression, while DFI contributes meaningfully but is not one of the top drivers.
+
+The heterogeneity analysis adds an important qualification. Rural respondents have substantially higher average depression scores, but the interaction between DFI and rural status is not statistically significant $(\approx -0.102, p = 0.255)$. This means I do not find strong evidence that the marginal association between DFI and depression differs between rural and urban individuals. The data therefore support heterogeneity in depression levels, but not strong heterogeneity in the slope of DFI.
+
+Finally, the weighted city-level first-difference regression provides a cautious robustness check. In that specification, the coefficient on d_DFI is close to zero and highly insignificant $( -0.018, p = 0.908)$, while changes in age and especially health remain important predictors of changes in average depression. I do not treat this as decisive counterevidence to the main result because the design collapses rich individual data into only 121 city-level observations and therefore sacrifices substantial information and statistical power. Overall, the most defensible conclusion is that higher DFI is robustly associated with lower depression in the individual-level data, but the evidence should be interpreted as associational rather than strongly causal. More broadly, the project shows that in this setting, richer covariates—not more complex nonlinear methods—drive most of the explanatory and predictive gains.
+
+# References
+
+Ajefu, J. B., Demir, A., & Haghpanahan, H. (2020). The impact of financial inclusion on mental health. SSM-population Health, 11, 100630.
+
+Gyasi, R. M., & Adam, A. M. (2021). Does financial inclusion predict a lower risk of loneliness in later life? Evidence from the AgeHeaPsyWel-HeaSeeB study 2016–2017. Aging & mental health, 25(7), 1254-1261.
+
+Jing, R., Jin, G., Guo, Y., Zhang, Y., & Li, L. (2023). The association between constant and new Internet use and depressive symptoms among older adults in China: The role of structural social capital. Computers in Human Behavior, 138, 107480.
+
+Lei, X., Shen, Y., & Yang, L. (2023). Digital financial inclusion and subjective well-being–Evidence from China health and retirement longitudinal study. China Economic Review, 81, 102013.
+
+Zhao, C., Li, X., & Yan, J. (2024). The effect of digital finance on Residents' happiness: the case of mobile payments in China. Electronic Commerce Research, 24(1), 69-104.
